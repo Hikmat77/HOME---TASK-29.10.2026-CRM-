@@ -1,16 +1,32 @@
-using Dapper;
+using Domain.Enum;
 using Domain.Interfaces;
 using Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Repositories;
 
 public class AnalyticsRepository(AppDbContext appDbContext) : IAnalyticsRepository
 {
-    private AppDbContext _context = appDbContext;
+    private readonly AppDbContext _context = appDbContext;
+
     public async Task<decimal> GetCompletionRateAsync()
     {
-        using var connection = _context.Connection();
-        var query = "select case when count(distinct studentid)=0 then 0 else round(100.0 * count(distinct studentid) filter (where status=2) / count(distinct studentid), 2) end from studentgroups";
-        return await connection.ExecuteScalarAsync<decimal>(query);
+        var totalStudents = await _context.StudentGroups
+            .Select(x => x.StudentId)
+            .Distinct()
+            .CountAsync();
+
+        if (totalStudents == 0)
+        {
+            return 0m;
+        }
+
+        var completedStudents = await _context.StudentGroups
+            .Where(x => x.Status == StudentGroupStatus.Finished)
+            .Select(x => x.StudentId)
+            .Distinct()
+            .CountAsync();
+
+        return Math.Round((completedStudents / (decimal)totalStudents) * 100m, 2);
     }
 }

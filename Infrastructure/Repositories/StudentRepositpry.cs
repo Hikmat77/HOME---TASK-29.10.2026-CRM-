@@ -1,82 +1,101 @@
-using Dapper;
+using Domain.Enum;
 using Domain.Interfaces;
 using Domain.Models;
 using Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Repositories;
 
 public class StudentRepository(AppDbContext appDbContext) : IStudentRepository
 {
-    private AppDbContext _context = appDbContext;
+    private readonly AppDbContext _context = appDbContext;
+
     public async Task<bool> AddStudentAsync(Students student)
     {
-        using var connection = _context.Connection();
-        var query = "insert into students(fullname, email, phone, enrollmentdate) values(@fullname, @email, @phone, @enrollmentdate)";
-        var result = await connection.ExecuteAsync(query, student);
+        _context.Students.Add(student);
+        var result = await _context.SaveChangesAsync();
         return result > 0;
     }
 
     public async Task<bool> DeleteStudentAsync(int studentId)
     {
-        using var connection = _context.Connection();
-        var query = "delete from students where studentid=@studentid";
-        var result = await connection.ExecuteAsync(query, new { studentId });
+        var student = await _context.Students.FirstOrDefaultAsync(x => x.StudentID == studentId);
+        if (student is null)
+        {
+            return false;
+        }
+
+        _context.Students.Remove(student);
+        var result = await _context.SaveChangesAsync();
         return result > 0;
     }
 
     public async Task<Students> GetStudentAsync(int studentId)
     {
-        using var connection = _context.Connection();
-        var query = "select * from students where studentid=@studentid";
-        var result = await connection.QuerySingleAsync<Students>(query, new { studentId });
-        return result;
+        var result = await _context.Students.FirstOrDefaultAsync(x => x.StudentID == studentId);
+        return result ?? new Students();
     }
 
     public async Task<List<Students>> GetStudentsAsync()
     {
-        using var connection = _context.Connection();
-        var query = "select * from students";
-        var result = (await connection.QueryAsync<Students>(query)).ToList();
-        return result;
+        return await _context.Students.AsNoTracking().ToListAsync();
     }
 
     public async Task<bool> UpdateStudentAsync(Students student)
     {
-        using var connection = _context.Connection();
-        var query = "update students set fullname=@fullname, email=@email, phone=@phone, enrollmentdate=@enrollmentdate where studentid=@studentid";
-        var result = await connection.ExecuteAsync(query, student);
+        var existingStudent = await _context.Students.FirstOrDefaultAsync(x => x.StudentID == student.StudentID);
+        if (existingStudent is null)
+        {
+            return false;
+        }
+
+        existingStudent.Fullname = student.Fullname;
+        existingStudent.Email = student.Email;
+        existingStudent.Phone = student.Phone;
+        existingStudent.EnrollmentDate = student.EnrollmentDate;
+
+        var result = await _context.SaveChangesAsync();
         return result > 0;
     }
 
     public async Task<List<dynamic>> GetStudentsWithGroupsAsync()
     {
-        using var connection = _context.Connection();
-        var query = "select s.studentid, s.fullname, g.groupname from students s join studentgroups sg on sg.studentid=s.studentid join groups g on g.groupid=sg.groupid order by s.studentid";
-        var result = (await connection.QueryAsync(query)).ToList();
-        return result;
+        var result = await (
+            from s in _context.Students
+            join sg in _context.StudentGroups on s.StudentID equals sg.StudentId
+            join g in _context.Groups on sg.GroupId equals g.GroupId
+            orderby s.StudentID
+            select new { s.StudentID, s.Fullname, g.GroupName }
+        ).ToListAsync();
+
+        return result.Cast<dynamic>().ToList();
     }
 
     public async Task<List<Students>> GetStudentsWithoutGroupsAsync()
     {
-        using var connection = _context.Connection();
-        var query = "select * from students s where not exists (select 1 from studentgroups sg where sg.studentid=s.studentid)";
-        var result = (await connection.QueryAsync<Students>(query)).ToList();
-        return result;
+        return await _context.Students
+            .Where(s => !_context.StudentGroups.Any(sg => sg.StudentId == s.StudentID))
+            .AsNoTracking()
+            .ToListAsync();
     }
 
     public async Task<List<Students>> GetDroppedOutStudentsAsync()
     {
-        using var connection = _context.Connection();
-        var query = "select distinct s.* from students s join studentgroups sg on sg.studentid=s.studentid where sg.status=1";
-        var result = (await connection.QueryAsync<Students>(query)).ToList();
-        return result;
+        return await _context.Students
+            .Where(s => _context.StudentGroups.Any(sg => sg.StudentId == s.StudentID && sg.Status == StudentGroupStatus.Left))
+            .AsNoTracking()
+            .ToListAsync();
     }
 
     public async Task<List<Students>> GetGraduatedStudentsAsync()
     {
-        using var connection = _context.Connection();
-        var query = "select distinct s.* from students s join studentgroups sg on sg.studentid=s.studentid join groups g on g.groupid=sg.groupid where g.enddate < current_date";
-        var result = (await connection.QueryAsync<Students>(query)).ToList();
-        return result;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        return await _context.Students
+            .Where(s => _context.StudentGroups.Any(sg =>
+                sg.StudentId == s.StudentID &&
+                _context.Groups.Any(g => g.GroupId == sg.GroupId && g.EndDate < today)))
+            .AsNoTracking()
+            .ToListAsync();
     }
 }

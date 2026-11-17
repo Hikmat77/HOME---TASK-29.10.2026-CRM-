@@ -1,76 +1,103 @@
-using Dapper;
 using Domain.Interfaces;
 using Domain.Models;
 using Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Repositories;
 
 public class MentorRepository(AppDbContext appDbContext) : IMentorRepository
 {
-    private AppDbContext _context = appDbContext;
+    private readonly AppDbContext _context = appDbContext;
+
     public async Task<bool> AddMentorAsync(Mentors mentor)
     {
-        using var connection = _context.Connection();
-        var query = "insert into mentors(fullname, email, phone, specialization) values(@fullname, @email, @phone, @specialization)";
-        var result = await connection.ExecuteAsync(query, mentor);
+        _context.Mentors.Add(mentor);
+        var result = await _context.SaveChangesAsync();
         return result > 0;
     }
 
     public async Task<bool> DeleteMentorAsync(int mentorId)
     {
-        using var connection = _context.Connection();
-        var query = "delete from mentors where mentorid=@mentorid";
-        var result = await connection.ExecuteAsync(query, new { mentorId });
+        var mentor = await _context.Mentors.FirstOrDefaultAsync(x => x.MentorId == mentorId);
+        if (mentor is null)
+        {
+            return false;
+        }
+
+        _context.Mentors.Remove(mentor);
+        var result = await _context.SaveChangesAsync();
         return result > 0;
     }
 
     public async Task<Mentors> GetMentorAsync(int mentorId)
     {
-        using var connection = _context.Connection();
-        var query = "select * from mentors where mentorid=@mentorid";
-        var result = await connection.QuerySingleAsync<Mentors>(query, new { mentorId });
-        return result;
+        var result = await _context.Mentors.FirstOrDefaultAsync(x => x.MentorId == mentorId);
+        return result ?? new Mentors();
     }
 
     public async Task<List<Mentors>> GetMentorsAsync()
     {
-        using var connection = _context.Connection();
-        var query = "select * from mentors";
-        var result = (await connection.QueryAsync<Mentors>(query)).ToList();
-        return result;
+        return await _context.Mentors.AsNoTracking().ToListAsync();
     }
-
 
     public async Task<List<dynamic>> GetMentorsWithMultipleCoursesAsync()
     {
-        using var connection = _context.Connection();
-        var query = "select m.mentorid, m.fullname, count(distinct g.courseid)::int as coursecount from mentors m join groups g on g.mentorid=m.mentorid group by m.mentorid, m.fullname having count(distinct g.courseid) > 1";
-        var result = (await connection.QueryAsync(query)).ToList();
-        return result;
+        var result = await (
+            from m in _context.Mentors
+            join g in _context.Groups on m.MentorId equals g.MentorId
+            group g by new { m.MentorId, m.FullName } into grouped
+            where grouped.Select(x => x.CourseId).Distinct().Count() > 1
+            select new
+            {
+                grouped.Key.MentorId,
+                grouped.Key.FullName,
+                CourseCount = grouped.Select(x => x.CourseId).Distinct().Count()
+            }
+        ).ToListAsync();
+
+        return result.Cast<dynamic>().ToList();
     }
 
     public async Task<dynamic> GetMentorWithMostStudentsAsync()
     {
-        using var connection = _context.Connection();
-        var query = "select m.mentorid, m.fullname, count(distinct sg.studentid)::int as studentcount from mentors m left join groups g on g.mentorid=m.mentorid left join studentgroups sg on sg.groupid=g.groupid group by m.mentorid, m.fullname order by studentcount desc limit 1";
-        var result = await connection.QueryFirstOrDefaultAsync(query);
-        return result;
+        var result = await (
+            from m in _context.Mentors
+            join g in _context.Groups on m.MentorId equals g.MentorId into mentorGroups
+            from g in mentorGroups.DefaultIfEmpty()
+            join sg in _context.StudentGroups on g.GroupId equals sg.GroupId into groupStudents
+            from sg in groupStudents.DefaultIfEmpty()
+            group new { m, sg } by new { m.MentorId, m.FullName } into grouped
+            orderby grouped.Select(x => x.sg.StudentId).Distinct().Count() descending
+            select new
+            {
+                grouped.Key.MentorId,
+                grouped.Key.FullName,
+                StudentCount = grouped.Select(x => x.sg.StudentId).Distinct().Count()
+            }
+        ).FirstOrDefaultAsync();
+
+        return result ?? new { MentorId = 0, FullName = string.Empty, StudentCount = 0 };
     }
 
     public async Task<int> GetTotalMentorsCountAsync()
     {
-        using var connection = _context.Connection();
-        var query = "select count(*) from mentors";
-        var result = await connection.ExecuteScalarAsync<int>(query);
-        return result;
+        return await _context.Mentors.CountAsync();
     }
-
 
     public async Task<bool> UpdateMentorAsync(Mentors mentor)
     {
-        using var connection = _context.Connection();
-        var query = "update mentors set fullname=@fullname, email=@email, phone=@phone, specialization=@specialization where mentorid=@mentorid";
-        var result = await connection.ExecuteAsync(query, mentor);
+        var existingMentor = await _context.Mentors.FirstOrDefaultAsync(x => x.MentorId == mentor.MentorId);
+        if (existingMentor is null)
+        {
+            return false;
+        }
+
+        existingMentor.FullName = mentor.FullName;
+        existingMentor.Email = mentor.Email;
+        existingMentor.Phone = mentor.Phone;
+        existingMentor.Specialization = mentor.Specialization;
+
+        var result = await _context.SaveChangesAsync();
         return result > 0;
     }
 }
