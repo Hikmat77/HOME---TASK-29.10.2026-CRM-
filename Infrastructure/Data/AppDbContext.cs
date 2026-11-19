@@ -1,14 +1,10 @@
-using System.Data;
 using Domain.Models;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Infrastructure.Data;
 
 public class AppDbContext : DbContext
 {
-    private const string ConnectionString = "Host=localhost;Port=5432;Database=CRM;Username=postgres;Password=1234";
-
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
     {
     }
@@ -18,8 +14,6 @@ public class AppDbContext : DbContext
     public DbSet<Groups> Groups { get; set; }
     public DbSet<Mentors> Mentors { get; set; }
     public DbSet<StudentGroups> StudentGroups { get; set; }
-
-    public IDbConnection Connection() => new NpgsqlConnection(ConnectionString);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

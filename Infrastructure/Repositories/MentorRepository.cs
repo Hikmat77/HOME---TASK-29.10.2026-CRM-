@@ -42,41 +42,36 @@ public class MentorRepository(AppDbContext appDbContext) : IMentorRepository
 
     public async Task<List<dynamic>> GetMentorsWithMultipleCoursesAsync()
     {
-        var result = await (
-            from m in _context.Mentors
-            join g in _context.Groups on m.MentorId equals g.MentorId
-            group g by new { m.MentorId, m.FullName } into grouped
-            where grouped.Select(x => x.CourseId).Distinct().Count() > 1
-            select new
+        var result = await _context.Mentors
+            .Where(m => m.Groups.Select(g => g.CourseId).Distinct().Count() > 1)
+            .Select(m => new
             {
-                grouped.Key.MentorId,
-                grouped.Key.FullName,
-                CourseCount = grouped.Select(x => x.CourseId).Distinct().Count()
-            }
-        ).ToListAsync();
+                mentorid = m.MentorId,
+                fullname = m.FullName,
+                coursecount = m.Groups.Select(g => g.CourseId).Distinct().Count()
+            })
+            .ToListAsync();
 
         return result.Cast<dynamic>().ToList();
     }
 
     public async Task<dynamic> GetMentorWithMostStudentsAsync()
     {
-        var result = await (
-            from m in _context.Mentors
-            join g in _context.Groups on m.MentorId equals g.MentorId into mentorGroups
-            from g in mentorGroups.DefaultIfEmpty()
-            join sg in _context.StudentGroups on g.GroupId equals sg.GroupId into groupStudents
-            from sg in groupStudents.DefaultIfEmpty()
-            group new { m, sg } by new { m.MentorId, m.FullName } into grouped
-            orderby grouped.Select(x => x.sg.StudentId).Distinct().Count() descending
-            select new
+        var result = await _context.Mentors
+            .Select(m => new
             {
-                grouped.Key.MentorId,
-                grouped.Key.FullName,
-                StudentCount = grouped.Select(x => x.sg.StudentId).Distinct().Count()
-            }
-        ).FirstOrDefaultAsync();
+                mentorid = m.MentorId,
+                fullname = m.FullName,
+                studentcount = m.Groups
+                    .SelectMany(g => g.StudentGroups)
+                    .Select(sg => sg.StudentId)
+                    .Distinct()
+                    .Count()
+            })
+            .OrderByDescending(x => x.studentcount)
+            .FirstOrDefaultAsync();
 
-        return result ?? new { MentorId = 0, FullName = string.Empty, StudentCount = 0 };
+        return result ?? new { mentorid = 0, fullname = string.Empty, studentcount = 0 };
     }
 
     public async Task<int> GetTotalMentorsCountAsync()

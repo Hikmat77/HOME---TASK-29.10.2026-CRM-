@@ -58,84 +58,81 @@ public class CourseRepository(AppDbContext appDbContext) : ICourseRepository
 
     public async Task<List<dynamic>> GetStudentsPerCourseAsync()
     {
-        var result = await (
-            from c in _context.Courses
-            join g in _context.Groups on c.CourseId equals g.CourseId into courseGroups
-            from g in courseGroups.DefaultIfEmpty()
-            join sg in _context.StudentGroups on g.GroupId equals sg.GroupId into studentGroups
-            from sg in studentGroups.DefaultIfEmpty()
-            group new { c, sg } by new { c.CourseId, c.Title } into grouped
-            orderby grouped.Key.CourseId
-            select new
+        var result = await _context.Courses
+            .Select(c => new
             {
-                grouped.Key.CourseId,
-                grouped.Key.Title,
-                StudentCount = grouped.Select(x => x.sg.StudentId).Distinct().Count()
-            }
-        ).ToListAsync();
+                courseid = c.CourseId,
+                title = c.Title,
+                studentcount = c.Groups
+                    .SelectMany(g => g.StudentGroups)
+                    .Select(sg => sg.StudentId)
+                    .Distinct()
+                    .Count()
+            })
+            .OrderBy(x => x.courseid)
+            .ToListAsync();
 
         return result.Cast<dynamic>().ToList();
     }
 
     public async Task<dynamic> GetMostPopularCourseAsync()
     {
-        var result = await (
-            from c in _context.Courses
-            join g in _context.Groups on c.CourseId equals g.CourseId into courseGroups
-            from g in courseGroups.DefaultIfEmpty()
-            join sg in _context.StudentGroups on g.GroupId equals sg.GroupId into studentGroups
-            from sg in studentGroups.DefaultIfEmpty()
-            group new { c, sg } by new { c.CourseId, c.Title } into grouped
-            orderby grouped.Select(x => x.sg.StudentId).Distinct().Count() descending, grouped.Key.CourseId
-            select new
+        var result = await _context.Courses
+            .Select(c => new
             {
-                grouped.Key.CourseId,
-                grouped.Key.Title,
-                StudentCount = grouped.Select(x => x.sg.StudentId).Distinct().Count()
-            }
-        ).FirstOrDefaultAsync();
+                courseid = c.CourseId,
+                title = c.Title,
+                studentcount = c.Groups
+                    .SelectMany(g => g.StudentGroups)
+                    .Select(sg => sg.StudentId)
+                    .Distinct()
+                    .Count()
+            })
+            .OrderByDescending(x => x.studentcount)
+            .ThenBy(x => x.courseid)
+            .FirstOrDefaultAsync();
 
-        return result ?? new { CourseId = 0, Title = string.Empty, StudentCount = 0 };
+        return result ?? new { courseid = 0, title = string.Empty, studentcount = 0 };
     }
 
     public async Task<List<dynamic>> GetLeastPopularCoursesAsync()
     {
-        var result = await (
-            from c in _context.Courses
-            join g in _context.Groups on c.CourseId equals g.CourseId into courseGroups
-            from g in courseGroups.DefaultIfEmpty()
-            join sg in _context.StudentGroups on g.GroupId equals sg.GroupId into studentGroups
-            from sg in studentGroups.DefaultIfEmpty()
-            group new { c, sg } by new { c.CourseId, c.Title } into grouped
-            orderby grouped.Select(x => x.sg.StudentId).Distinct().Count() ascending, grouped.Key.CourseId
-            select new
+        var result = await _context.Courses
+            .Select(c => new
             {
-                grouped.Key.CourseId,
-                grouped.Key.Title,
-                StudentCount = grouped.Select(x => x.sg.StudentId).Distinct().Count()
-            }
-        ).Take(3).ToListAsync();
+                courseid = c.CourseId,
+                title = c.Title,
+                studentcount = c.Groups
+                    .SelectMany(g => g.StudentGroups)
+                    .Select(sg => sg.StudentId)
+                    .Distinct()
+                    .Count()
+            })
+            .OrderBy(x => x.studentcount)
+            .ThenBy(x => x.courseid)
+            .Take(3)
+            .ToListAsync();
 
         return result.Cast<dynamic>().ToList();
     }
 
     public async Task<List<dynamic>> GetTopThreeCoursesAsync()
     {
-        var result = await (
-            from c in _context.Courses
-            join g in _context.Groups on c.CourseId equals g.CourseId into courseGroups
-            from g in courseGroups.DefaultIfEmpty()
-            join sg in _context.StudentGroups on g.GroupId equals sg.GroupId into studentGroups
-            from sg in studentGroups.DefaultIfEmpty()
-            group new { c, sg } by new { c.CourseId, c.Title } into grouped
-            orderby grouped.Select(x => x.sg.StudentId).Distinct().Count() descending, grouped.Key.CourseId
-            select new
+        var result = await _context.Courses
+            .Select(c => new
             {
-                grouped.Key.CourseId,
-                grouped.Key.Title,
-                StudentCount = grouped.Select(x => x.sg.StudentId).Distinct().Count()
-            }
-        ).Take(3).ToListAsync();
+                courseid = c.CourseId,
+                title = c.Title,
+                studentcount = c.Groups
+                    .SelectMany(g => g.StudentGroups)
+                    .Select(sg => sg.StudentId)
+                    .Distinct()
+                    .Count()
+            })
+            .OrderByDescending(x => x.studentcount)
+            .ThenBy(x => x.courseid)
+            .Take(3)
+            .ToListAsync();
 
         return result.Cast<dynamic>().ToList();
     }

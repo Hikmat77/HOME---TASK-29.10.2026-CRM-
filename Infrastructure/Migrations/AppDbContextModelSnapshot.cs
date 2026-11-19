@@ -82,6 +82,10 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("GroupId");
 
+                    b.HasIndex("CourseId");
+
+                    b.HasIndex("MentorId");
+
                     b.ToTable("groups", (string)null);
                 });
 
@@ -142,6 +146,10 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("StudentGroupId");
 
+                    b.HasIndex("GroupId");
+
+                    b.HasIndex("StudentId");
+
                     b.ToTable("studentgroups", (string)null);
                 });
 
@@ -176,6 +184,64 @@ namespace Infrastructure.Migrations
                     b.HasKey("StudentID");
 
                     b.ToTable("students", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Models.Groups", b =>
+                {
+                    b.HasOne("Domain.Models.Courses", "Course")
+                        .WithMany("Groups")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Models.Mentors", "Mentor")
+                        .WithMany("Groups")
+                        .HasForeignKey("MentorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("Mentor");
+                });
+
+            modelBuilder.Entity("Domain.Models.StudentGroups", b =>
+                {
+                    b.HasOne("Domain.Models.Groups", "Group")
+                        .WithMany("StudentGroups")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Models.Students", "Student")
+                        .WithMany("StudentGroups")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Domain.Models.Courses", b =>
+                {
+                    b.Navigation("Groups");
+                });
+
+            modelBuilder.Entity("Domain.Models.Groups", b =>
+                {
+                    b.Navigation("StudentGroups");
+                });
+
+            modelBuilder.Entity("Domain.Models.Mentors", b =>
+                {
+                    b.Navigation("Groups");
+                });
+
+            modelBuilder.Entity("Domain.Models.Students", b =>
+                {
+                    b.Navigation("StudentGroups");
                 });
 #pragma warning restore 612, 618
         }

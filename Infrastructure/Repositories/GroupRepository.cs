@@ -60,19 +60,15 @@ public class GroupRepository(AppDbContext appDbContext) : IGroupRepository
 
     public async Task<List<dynamic>> GetStudentsPerGroupAsync()
     {
-        var result = await (
-            from g in _context.Groups
-            join sg in _context.StudentGroups on g.GroupId equals sg.GroupId into groupStudents
-            from sg in groupStudents.DefaultIfEmpty()
-            group sg by new { g.GroupId, g.GroupName } into grouped
-            orderby grouped.Key.GroupId
-            select new
+        var result = await _context.Groups
+            .Select(g => new
             {
-                grouped.Key.GroupId,
-                grouped.Key.GroupName,
-                StudentCount = grouped.Count(x => x != null)
-            }
-        ).ToListAsync();
+                groupid = g.GroupId,
+                groupname = g.GroupName,
+                studentcount = g.StudentGroups.Count()
+            })
+            .OrderBy(x => x.groupid)
+            .ToListAsync();
 
         return result.Cast<dynamic>().ToList();
     }
@@ -80,7 +76,7 @@ public class GroupRepository(AppDbContext appDbContext) : IGroupRepository
     public async Task<List<Groups>> GetEmptyGroupsAsync()
     {
         return await _context.Groups
-            .Where(g => !_context.StudentGroups.Any(sg => sg.GroupId == g.GroupId))
+            .Where(g => !g.StudentGroups.Any())
             .AsNoTracking()
             .ToListAsync();
     }

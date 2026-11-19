@@ -60,13 +60,22 @@ public class StudentRepository(AppDbContext appDbContext) : IStudentRepository
 
     public async Task<List<dynamic>> GetStudentsWithGroupsAsync()
     {
-        var result = await (
-            from s in _context.Students
-            join sg in _context.StudentGroups on s.StudentID equals sg.StudentId
-            join g in _context.Groups on sg.GroupId equals g.GroupId
-            orderby s.StudentID
-            select new { s.StudentID, s.Fullname, g.GroupName }
-        ).ToListAsync();
+        var students = await _context.Students
+            .Where(s => s.StudentGroups.Any())
+            .Include(s => s.StudentGroups)
+            .ThenInclude(sg => sg.Group)
+            .AsNoTracking()
+            .ToListAsync();
+
+        var result = students
+            .SelectMany(s => s.StudentGroups.Select(sg => new
+            {
+                studentid = s.StudentID,
+                fullname = s.Fullname,
+                groupname = sg.Group.GroupName
+            }))
+            .OrderBy(x => x.studentid)
+            .ToList();
 
         return result.Cast<dynamic>().ToList();
     }
@@ -74,7 +83,7 @@ public class StudentRepository(AppDbContext appDbContext) : IStudentRepository
     public async Task<List<Students>> GetStudentsWithoutGroupsAsync()
     {
         return await _context.Students
-            .Where(s => !_context.StudentGroups.Any(sg => sg.StudentId == s.StudentID))
+            .Where(s => !s.StudentGroups.Any())
             .AsNoTracking()
             .ToListAsync();
     }
@@ -82,7 +91,7 @@ public class StudentRepository(AppDbContext appDbContext) : IStudentRepository
     public async Task<List<Students>> GetDroppedOutStudentsAsync()
     {
         return await _context.Students
-            .Where(s => _context.StudentGroups.Any(sg => sg.StudentId == s.StudentID && sg.Status == StudentGroupStatus.Left))
+            .Where(s => s.StudentGroups.Any(sg => sg.Status == StudentGroupStatus.Left))
             .AsNoTracking()
             .ToListAsync();
     }
@@ -92,9 +101,7 @@ public class StudentRepository(AppDbContext appDbContext) : IStudentRepository
         var today = DateOnly.FromDateTime(DateTime.Today);
 
         return await _context.Students
-            .Where(s => _context.StudentGroups.Any(sg =>
-                sg.StudentId == s.StudentID &&
-                _context.Groups.Any(g => g.GroupId == sg.GroupId && g.EndDate < today)))
+            .Where(s => s.StudentGroups.Any(sg => sg.Group.EndDate < today))
             .AsNoTracking()
             .ToListAsync();
     }
