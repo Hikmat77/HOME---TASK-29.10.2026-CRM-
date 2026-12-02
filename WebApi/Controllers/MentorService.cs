@@ -1,72 +1,81 @@
 using Application.DTOs;
 using Application.Interfaces;
-using Application.Responses;
+using Domain.Filters;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebAPI.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
-public class MentorsController(
-    IMentorService mentorService,
-    ILogger<MentorsController> logger) : ControllerBase
+public class MentorsController(IMentorService service, ILogger<MentorsController> logger)
+    : WebApi.Controllers.ApiControllerBase
 {
-    private IMentorService service = mentorService;
-    private ILogger<MentorsController> _logger = logger;
-
+    [Authorize(Roles = "Admin")]
     [HttpPost]
-    public async Task<ApiResponse<bool>> AddMentor(CreateMentorDto dto)
+    public async Task<IActionResult> AddMentor(CreateMentorDto dto)
     {
-        _logger.LogInformation("POST api/Mentors {date}", DateTime.Now);
-        return await service.AddMentorAsync(dto);
+        logger.LogInformation("POST api/Mentors {date}", DateTime.UtcNow);
+        return Respond(await service.AddMentorAsync(dto));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id:int}")]
-    public async Task<ApiResponse<bool>> UpdateMentor(int id, UpdateMentorDto dto)
+    public async Task<IActionResult> UpdateMentor(int id, UpdateMentorDto dto)
     {
-        _logger.LogInformation("PUT api/Mentors/{id} {date}", id, DateTime.Now);
-        return await service.UpdateMentorAsync(id, dto);
+        logger.LogInformation("PUT api/Mentors/{id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.UpdateMentorAsync(id, dto));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete]
-    public async Task<ApiResponse<bool>> DeleteMentor(int id)
+    public async Task<IActionResult> DeleteMentor(int id)
     {
-        _logger.LogInformation("DELETE api/Mentors?id={id} {date}", id, DateTime.Now);
-        return await service.DeleteMentorAsync(id);
+        logger.LogInformation("DELETE api/Mentors?id={id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.DeleteMentorAsync(id));
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("{id:int}/deactivate")]
+    public async Task<IActionResult> DeactivateMentor(int id)
+    {
+        logger.LogInformation("PATCH api/Mentors/{id}/deactivate {date}", id, DateTime.UtcNow);
+        return Respond(await service.DeactivateMentorAsync(id));
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ApiResponse<MentorDto>> GetMentor(int id)
+    public async Task<IActionResult> GetMentor(int id)
     {
-        _logger.LogInformation("GET api/Mentors/{id} {date}", id, DateTime.Now);
-        return await service.GetMentorAsync(id);
+        logger.LogInformation("GET api/Mentors/{id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.GetMentorAsync(id));
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<MentorDto>>> GetMentors()
+    public async Task<IActionResult> GetMentors([FromQuery] MentorFilter filter)
     {
-        _logger.LogInformation("GET api/Mentors {date}", DateTime.Now);
-        return await service.GetAllMentorsAsync();
+        logger.LogInformation("GET api/Mentors {date}", DateTime.UtcNow);
+        return Respond(await service.GetAllMentorsAsync(filter));
     }
 
     [HttpGet("with-most-students")]
-    public async Task<ApiResponse<dynamic>> GetMentorWithMostStudents()
+    public async Task<IActionResult> GetMentorWithMostStudents()
     {
-        _logger.LogInformation("GET api/Mentors/with-most-students {date}", DateTime.Now);
-        return await service.GetMentorWithMostStudentsAsync();
+        logger.LogInformation("GET api/Mentors/with-most-students {date}", DateTime.UtcNow);
+        return Respond(await service.GetMentorWithMostStudentsAsync());
     }
 
     [HttpGet("with-multiple-courses")]
-    public async Task<ApiResponse<List<dynamic>>> GetMentorsWithMultipleCourses()
+    public async Task<IActionResult> GetMentorsWithMultipleCourses()
     {
-        _logger.LogInformation("GET api/Mentors/with-multiple-courses {date}", DateTime.Now);
-        return await service.GetMentorsWithMultipleCoursesAsync();
+        logger.LogInformation("GET api/Mentors/with-multiple-courses {date}", DateTime.UtcNow);
+        return Respond(await service.GetMentorsWithMultipleCoursesAsync());
     }
 
     [HttpGet("total-count")]
-    public async Task<ApiResponse<int>> GetTotalMentorsCount()
+    public async Task<IActionResult> GetTotalMentorsCount()
     {
-        _logger.LogInformation("GET api/Mentors/total-count {date}", DateTime.Now);
-        return await service.GetTotalMentorsCountAsync();
+        logger.LogInformation("GET api/Mentors/total-count {date}", DateTime.UtcNow);
+        return Respond(await service.GetTotalMentorsCountAsync());
     }
 }

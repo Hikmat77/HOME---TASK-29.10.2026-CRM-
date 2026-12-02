@@ -6,7 +6,6 @@ C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\WebApi.deps.json
 C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\WebApi.runtimeconfig.json
 C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\WebApi.dll
 C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\WebApi.pdb
-C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\Dapper.dll
 C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\Microsoft.AspNetCore.OpenApi.dll
 C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\Microsoft.OpenApi.dll
 C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\Npgsql.dll
@@ -140,3 +139,11 @@ C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\ru\Microsoft.CodeAn
 C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\tr\Microsoft.CodeAnalysis.Workspaces.MSBuild.resources.dll
 C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\zh-Hans\Microsoft.CodeAnalysis.Workspaces.MSBuild.resources.dll
 C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\zh-Hant\Microsoft.CodeAnalysis.Workspaces.MSBuild.resources.dll
+C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\Microsoft.AspNetCore.Authentication.JwtBearer.dll
+C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\Microsoft.IdentityModel.Abstractions.dll
+C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\Microsoft.IdentityModel.JsonWebTokens.dll
+C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\Microsoft.IdentityModel.Logging.dll
+C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\Microsoft.IdentityModel.Protocols.dll
+C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\Microsoft.IdentityModel.Protocols.OpenIdConnect.dll
+C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\Microsoft.IdentityModel.Tokens.dll
+C:\Users\firuz\OneDrive\Desktop\CRM\WebApi\bin\Debug\net10.0\System.IdentityModel.Tokens.Jwt.dll

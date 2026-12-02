@@ -10,7 +10,7 @@ public class StatisticsRepository(AppDbContext appDbContext) : IStatisticsReposi
 
     public async Task<List<DateTime>> GetAllStartDatesAsync()
     {
-        return await _context.Groups
+        return await _context.Groups.Where(g => g.IsActive)
             .Select(g => g.StartDate.ToDateTime(TimeOnly.MinValue))
             .Distinct()
             .OrderBy(date => date)
@@ -19,21 +19,21 @@ public class StatisticsRepository(AppDbContext appDbContext) : IStatisticsReposi
 
     public async Task<int> GetTotalCoursesCountAsync()
     {
-        return await _context.Courses.CountAsync();
+        return await _context.Courses.CountAsync(x => x.IsActive);
     }
 
     public async Task<int> GetTotalGroupsCountAsync()
     {
-        return await _context.Groups.CountAsync();
+        return await _context.Groups.CountAsync(x => x.IsActive && x.Course.IsActive && x.Mentor.IsActive);
     }
 
     public async Task<int> GetTotalMentorsCountAsync()
     {
-        return await _context.Mentors.CountAsync();
+        return await _context.Mentors.CountAsync(x => x.IsActive);
     }
 
     public async Task<int> GetTotalStudentsCountAsync()
     {
-        return await _context.Students.CountAsync();
+        return await _context.Students.CountAsync(x => x.IsActive);
     }
 }

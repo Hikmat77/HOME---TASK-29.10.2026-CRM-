@@ -2,131 +2,114 @@ using System.Net;
 using Application.DTOs;
 using Application.Interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 
 namespace Application.Services;
 
-public class StudentService(IStudentRepository studentRepository) : IStudentService
+public class StudentService(IStudentRepository repository) : IStudentService
 {
-    private IStudentRepository repository = studentRepository;
     public async Task<ApiResponse<bool>> AddStudentAsync(CreateStudentDto dto)
     {
-        var student = new Students()
+        var student = new Students
         {
-            Fullname = dto.Fullname,
-            Email = dto.Email,
-            Phone = dto.Phone,
+            Fullname = dto.Fullname.Trim(),
+            Email = dto.Email.Trim(),
+            Phone = dto.Phone.Trim(),
             EnrollmentDate = dto.EnrollmentDate
         };
-        var res = await repository.AddStudentAsync(student);
-        return res==true
-        ? new ApiResponse<bool>(HttpStatusCode.OK, "Added!", res)
-        : new ApiResponse<bool>(HttpStatusCode.InternalServerError, "Not added.", res);
+        await repository.AddStudentAsync(student);
+        return ApiResponse<bool>.SuccessResponse(true, "Added!");
     }
 
     public async Task<ApiResponse<bool>> DeleteStudentAsync(int studentId)
     {
-        var res = await repository.DeleteStudentAsync(studentId);
-        return res==true
-        ? new ApiResponse<bool>(HttpStatusCode.OK, "Deleted!", res)
-        : new ApiResponse<bool>(HttpStatusCode.InternalServerError, "Not deleted.", res);
+        return await repository.DeleteStudentAsync(studentId)
+            ? ApiResponse<bool>.SuccessResponse(true, "Deleted!")
+            : ApiResponse<bool>.FailureResponse("Student not found.", HttpStatusCode.NotFound);
+    }
+
+    public async Task<ApiResponse<bool>> DeactivateStudentAsync(int studentId)
+    {
+        return await repository.DeactivateStudentAsync(studentId)
+            ? ApiResponse<bool>.SuccessResponse(true, "Student deactivated.")
+            : ApiResponse<bool>.FailureResponse("Student not found or already inactive.", HttpStatusCode.NotFound);
     }
 
     public async Task<ApiResponse<StudentDto>> GetStudentAsync(int studentId)
     {
         var student = await repository.GetStudentAsync(studentId);
-        var res = new StudentDto()
-        {
-            StudentID = student.StudentID,
-            Fullname = student.Fullname,
-            Email = student.Email,
-            Phone = student.Phone,
-            EnrollmentDate = student.EnrollmentDate
-        };
-        return new ApiResponse<StudentDto>(HttpStatusCode.OK, "Student with given id.", res);
+        return student is null
+            ? ApiResponse<StudentDto>.FailureResponse("Student not found.", HttpStatusCode.NotFound)
+            : ApiResponse<StudentDto>.SuccessResponse(ToStudentDto(student), "Student with given id.");
     }
 
-    public async Task<ApiResponse<List<StudentDto>>> GetAllStudentsAsync()
+    public async Task<ApiResponse<PagedResponse<StudentDto>>> GetAllStudentsAsync(StudentFilter filter)
     {
-        var students = await repository.GetStudentsAsync();
-        var res = students.Select(x=>new StudentDto()
+        var result = await repository.GetStudentsAsync(filter);
+        return ApiResponse<PagedResponse<StudentDto>>.SuccessResponse(new PagedResponse<StudentDto>
         {
-            StudentID = x.StudentID,
-            Fullname = x.Fullname,
-            Email = x.Email,
-            Phone = x.Phone,
-            EnrollmentDate = x.EnrollmentDate
-        }).ToList();
-        return new ApiResponse<List<StudentDto>>(HttpStatusCode.OK, "List of students.", res);
+            Items = result.Items.Select(ToStudentDto).ToList(),
+            PageNumber = result.PageNumber,
+            PageSize = result.PageSize,
+            TotalCount = result.TotalCount,
+            TotalPages = result.TotalPages
+        }, "List of students.");
     }
 
     public async Task<ApiResponse<List<StudentWithGroup>>> GetStudentsWithGroupsAsync()
     {
         var students = await repository.GetStudentsWithGroupsAsync();
-        var res = students.Select(x=>new StudentWithGroup()
+        var result = students.Select(x => new StudentWithGroup
         {
             StudentID = x.studentid,
             Fullname = x.fullname,
             GroupName = x.groupname
         }).ToList();
-        return new ApiResponse<List<StudentWithGroup>>(HttpStatusCode.OK, "Students with groups.", res);
+        return ApiResponse<List<StudentWithGroup>>.SuccessResponse(result, "Students with groups.");
     }
 
     public async Task<ApiResponse<List<StudentDto>>> GetStudentsWithoutGroupsAsync()
     {
         var students = await repository.GetStudentsWithoutGroupsAsync();
-        var res = students.Select(x=>new StudentDto()
-        {
-            StudentID = x.StudentID,
-            Fullname = x.Fullname,
-            Email = x.Email,
-            Phone = x.Phone,
-            EnrollmentDate = x.EnrollmentDate
-        }).ToList();
-        return new ApiResponse<List<StudentDto>>(HttpStatusCode.OK, "Students without groups.", res);
+        return ApiResponse<List<StudentDto>>.SuccessResponse(students.Select(ToStudentDto).ToList(), "Students without groups.");
     }
 
     public async Task<ApiResponse<List<StudentDto>>> GetDroppedOutStudentsAsync()
     {
         var students = await repository.GetDroppedOutStudentsAsync();
-        var res = students.Select(x=>new StudentDto()
-        {
-            StudentID = x.StudentID,
-            Fullname = x.Fullname,
-            Email = x.Email,
-            Phone = x.Phone,
-            EnrollmentDate = x.EnrollmentDate
-        }).ToList();
-        return new ApiResponse<List<StudentDto>>(HttpStatusCode.OK, "Dropped out students.", res);
+        return ApiResponse<List<StudentDto>>.SuccessResponse(students.Select(ToStudentDto).ToList(), "Dropped out students.");
     }
 
     public async Task<ApiResponse<List<StudentDto>>> GetGraduatedStudentsAsync()
     {
         var students = await repository.GetGraduatedStudentsAsync();
-        var res = students.Select(x=>new StudentDto()
-        {
-            StudentID = x.StudentID,
-            Fullname = x.Fullname,
-            Email = x.Email,
-            Phone = x.Phone,
-            EnrollmentDate = x.EnrollmentDate
-        }).ToList();
-        return new ApiResponse<List<StudentDto>>(HttpStatusCode.OK, "Graduated students.", res);
+        return ApiResponse<List<StudentDto>>.SuccessResponse(students.Select(ToStudentDto).ToList(), "Graduated students.");
     }
+
     public async Task<ApiResponse<bool>> UpdateStudentAsync(int studentId, UpdateStudentDto dto)
     {
-        var student = new Students()
+        var student = new Students
         {
             StudentID = studentId,
-            Fullname = dto.Fullname,
-            Email = dto.Email,
-            Phone = dto.Phone,
+            Fullname = dto.Fullname.Trim(),
+            Email = dto.Email.Trim(),
+            Phone = dto.Phone.Trim(),
             EnrollmentDate = dto.EnrollmentDate
         };
-        var res = await repository.UpdateStudentAsync(student);
-        return res==true
-        ? new ApiResponse<bool>(HttpStatusCode.OK, "Updated!", res)
-        : new ApiResponse<bool>(HttpStatusCode.InternalServerError, "Not updated.", res);
+        return await repository.UpdateStudentAsync(student)
+            ? ApiResponse<bool>.SuccessResponse(true, "Updated!")
+            : ApiResponse<bool>.FailureResponse("Student not found.", HttpStatusCode.NotFound);
     }
+
+    private static StudentDto ToStudentDto(Students student) => new()
+    {
+        StudentID = student.StudentID,
+        Fullname = student.Fullname,
+        Email = student.Email,
+        Phone = student.Phone,
+        EnrollmentDate = student.EnrollmentDate,
+        IsActive = student.IsActive
+    };
 }

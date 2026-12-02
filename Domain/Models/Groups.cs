@@ -8,6 +8,7 @@ public class Groups
     public int MentorId { get; set; }
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
+    public bool IsActive { get; set; } = true;
 
     public Courses Course { get; set; } = null!;
     public Mentors Mentor { get; set; } = null!;

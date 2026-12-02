@@ -1,79 +1,88 @@
 using Application.DTOs;
 using Application.Interfaces;
-using Application.Responses;
+using Domain.Filters;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebAPI.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
-public class GroupsController(
-    IGroupService groupService,
-    ILogger<GroupsController> logger) : ControllerBase
+public class GroupsController(IGroupService service, ILogger<GroupsController> logger)
+    : WebApi.Controllers.ApiControllerBase
 {
-    private IGroupService service = groupService;
-    private ILogger<GroupsController> _logger = logger;
-
+    [Authorize(Roles = "Admin")]
     [HttpPost]
-    public async Task<ApiResponse<bool>> AddGroup(CreateGroupDto dto)
+    public async Task<IActionResult> AddGroup(CreateGroupDto dto)
     {
-        _logger.LogInformation("POST api/Groups {date}", DateTime.Now);
-        return await service.AddGroupAsync(dto);
+        logger.LogInformation("POST api/Groups {date}", DateTime.UtcNow);
+        return Respond(await service.AddGroupAsync(dto));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id:int}")]
-    public async Task<ApiResponse<bool>> UpdateGroup(int id, UpdateGroupDto dto)
+    public async Task<IActionResult> UpdateGroup(int id, UpdateGroupDto dto)
     {
-        _logger.LogInformation("PUT api/Groups/{id} {date}", id, DateTime.Now);
-        return await service.UpdateGroupAsync(id, dto);
+        logger.LogInformation("PUT api/Groups/{id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.UpdateGroupAsync(id, dto));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete]
-    public async Task<ApiResponse<bool>> DeleteGroup(int id)
+    public async Task<IActionResult> DeleteGroup(int id)
     {
-        _logger.LogInformation("DELETE api/Groups?id={id} {date}", id, DateTime.Now);
-        return await service.DeleteGroupAsync(id);
+        logger.LogInformation("DELETE api/Groups?id={id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.DeleteGroupAsync(id));
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("{id:int}/deactivate")]
+    public async Task<IActionResult> DeactivateGroup(int id)
+    {
+        logger.LogInformation("PATCH api/Groups/{id}/deactivate {date}", id, DateTime.UtcNow);
+        return Respond(await service.DeactivateGroupAsync(id));
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ApiResponse<GroupDto>> GetGroup(int id)
+    public async Task<IActionResult> GetGroup(int id)
     {
-        _logger.LogInformation("GET api/Groups/{id} {date}", id, DateTime.Now);
-        return await service.GetGroupAsync(id);
+        logger.LogInformation("GET api/Groups/{id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.GetGroupAsync(id));
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<GroupDto>>> GetGroups()
+    public async Task<IActionResult> GetGroups([FromQuery] GroupFilter filter)
     {
-        _logger.LogInformation("GET api/Groups {date}", DateTime.Now);
-        return await service.GetAllGroupsAsync();
+        logger.LogInformation("GET api/Groups {date}", DateTime.UtcNow);
+        return Respond(await service.GetAllGroupsAsync(filter));
     }
 
     [HttpGet("students-per-group")]
-    public async Task<ApiResponse<List<GroupWithStudentCount>>> GetStudentsPerGroup()
+    public async Task<IActionResult> GetStudentsPerGroup()
     {
-        _logger.LogInformation("GET api/Groups/students-per-group {date}", DateTime.Now);
-        return await service.GetStudentsPerGroupAsync();
+        logger.LogInformation("GET api/Groups/students-per-group {date}", DateTime.UtcNow);
+        return Respond(await service.GetStudentsPerGroupAsync());
     }
 
     [HttpGet("empty")]
-    public async Task<ApiResponse<List<GroupDto>>> GetEmptyGroups()
+    public async Task<IActionResult> GetEmptyGroups()
     {
-        _logger.LogInformation("GET api/Groups/empty {date}", DateTime.Now);
-        return await service.GetEmptyGroupsAsync();
+        logger.LogInformation("GET api/Groups/empty {date}", DateTime.UtcNow);
+        return Respond(await service.GetEmptyGroupsAsync());
     }
 
     [HttpGet("total-count")]
-    public async Task<ApiResponse<int>> GetTotalGroupsCount()
+    public async Task<IActionResult> GetTotalGroupsCount()
     {
-        _logger.LogInformation("GET api/Groups/total-count {date}", DateTime.Now);
-        return await service.GetTotalGroupsCountAsync();
+        logger.LogInformation("GET api/Groups/total-count {date}", DateTime.UtcNow);
+        return Respond(await service.GetTotalGroupsCountAsync());
     }
 
     [HttpGet("start-dates")]
-    public async Task<ApiResponse<List<DateTime>>> GetAllStartDates()
+    public async Task<IActionResult> GetAllStartDates()
     {
-        _logger.LogInformation("GET api/Groups/start-dates {date}", DateTime.Now);
-        return await service.GetAllStartDatesAsync();
+        logger.LogInformation("GET api/Groups/start-dates {date}", DateTime.UtcNow);
+        return Respond(await service.GetAllStartDatesAsync());
     }
 }

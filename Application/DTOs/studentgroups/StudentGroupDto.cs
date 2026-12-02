@@ -8,4 +8,5 @@ public class StudentGroupDto
     public int StudentId {get; set;}
     public int GroupId {get; set;}
     public StudentGroupStatus Status {get; set;}
+    public bool IsActive {get; set;}
 }

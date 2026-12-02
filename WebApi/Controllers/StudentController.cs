@@ -1,79 +1,88 @@
 using Application.DTOs;
 using Application.Interfaces;
-using Application.Responses;
+using Domain.Filters;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebAPI.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
-public class StudentsController(
-    IStudentService studentService,
-    ILogger<StudentsController> logger) : ControllerBase
+public class StudentsController(IStudentService service, ILogger<StudentsController> logger)
+    : WebApi.Controllers.ApiControllerBase
 {
-    private IStudentService service = studentService;
-    private ILogger<StudentsController> _logger = logger;
-
+    [Authorize(Roles = "Admin")]
     [HttpPost]
-    public async Task<ApiResponse<bool>> AddStudent(CreateStudentDto dto)
+    public async Task<IActionResult> AddStudent(CreateStudentDto dto)
     {
-        _logger.LogInformation("POST api/Students {date}", DateTime.Now);
-        return await service.AddStudentAsync(dto);
+        logger.LogInformation("POST api/Students {date}", DateTime.UtcNow);
+        return Respond(await service.AddStudentAsync(dto));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id:int}")]
-    public async Task<ApiResponse<bool>> UpdateStudent(int id, UpdateStudentDto dto)
+    public async Task<IActionResult> UpdateStudent(int id, UpdateStudentDto dto)
     {
-        _logger.LogInformation("PUT api/Students/{id} {date}", id, DateTime.Now);
-        return await service.UpdateStudentAsync(id, dto);
+        logger.LogInformation("PUT api/Students/{id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.UpdateStudentAsync(id, dto));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete]
-    public async Task<ApiResponse<bool>> DeleteStudent(int id)
+    public async Task<IActionResult> DeleteStudent(int id)
     {
-        _logger.LogInformation("DELETE api/Students?id={id} {date}", id, DateTime.Now);
-        return await service.DeleteStudentAsync(id);
+        logger.LogInformation("DELETE api/Students?id={id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.DeleteStudentAsync(id));
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("{id:int}/deactivate")]
+    public async Task<IActionResult> DeactivateStudent(int id)
+    {
+        logger.LogInformation("PATCH api/Students/{id}/deactivate {date}", id, DateTime.UtcNow);
+        return Respond(await service.DeactivateStudentAsync(id));
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ApiResponse<StudentDto>> GetStudent(int id)
+    public async Task<IActionResult> GetStudent(int id)
     {
-        _logger.LogInformation("GET api/Students/{id} {date}", id, DateTime.Now);
-        return await service.GetStudentAsync(id);
+        logger.LogInformation("GET api/Students/{id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.GetStudentAsync(id));
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<StudentDto>>> GetStudents()
+    public async Task<IActionResult> GetStudents([FromQuery] StudentFilter filter)
     {
-        _logger.LogInformation("GET api/Students {date}", DateTime.Now);
-        return await service.GetAllStudentsAsync();
+        logger.LogInformation("GET api/Students {date}", DateTime.UtcNow);
+        return Respond(await service.GetAllStudentsAsync(filter));
     }
 
     [HttpGet("students-with-groups")]
-    public async Task<ApiResponse<List<StudentWithGroup>>> GetStudentsWithGroups()
+    public async Task<IActionResult> GetStudentsWithGroups()
     {
-        _logger.LogInformation("GET api/Students/students-with-groups {date}", DateTime.Now);
-        return await service.GetStudentsWithGroupsAsync();
+        logger.LogInformation("GET api/Students/students-with-groups {date}", DateTime.UtcNow);
+        return Respond(await service.GetStudentsWithGroupsAsync());
     }
 
     [HttpGet("students-without-groups")]
-    public async Task<ApiResponse<List<StudentDto>>> GetStudentsWithoutGroups()
+    public async Task<IActionResult> GetStudentsWithoutGroups()
     {
-        _logger.LogInformation("GET api/Students/students-without-groups {date}", DateTime.Now);
-        return await service.GetStudentsWithoutGroupsAsync();
+        logger.LogInformation("GET api/Students/students-without-groups {date}", DateTime.UtcNow);
+        return Respond(await service.GetStudentsWithoutGroupsAsync());
     }
 
     [HttpGet("dropped-out")]
-    public async Task<ApiResponse<List<StudentDto>>> GetDroppedOutStudents()
+    public async Task<IActionResult> GetDroppedOutStudents()
     {
-        _logger.LogInformation("GET api/Students/dropped-out {date}", DateTime.Now);
-        return await service.GetDroppedOutStudentsAsync();
+        logger.LogInformation("GET api/Students/dropped-out {date}", DateTime.UtcNow);
+        return Respond(await service.GetDroppedOutStudentsAsync());
     }
 
     [HttpGet("graduated")]
-    public async Task<ApiResponse<List<StudentDto>>> GetGraduatedStudents()
+    public async Task<IActionResult> GetGraduatedStudents()
     {
-        _logger.LogInformation("GET api/Students/graduated {date}", DateTime.Now);
-        return await service.GetGraduatedStudentsAsync();
+        logger.LogInformation("GET api/Students/graduated {date}", DateTime.UtcNow);
+        return Respond(await service.GetGraduatedStudentsAsync());
     }
 }

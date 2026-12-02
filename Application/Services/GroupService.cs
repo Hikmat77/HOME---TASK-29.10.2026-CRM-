@@ -2,121 +2,110 @@ using System.Net;
 using Application.DTOs;
 using Application.Interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.Interfaces;
 using Domain.Models;
 
 namespace Application.Services;
 
-public class GroupService(IGroupRepository groupRepository) : IGroupService
+public class GroupService(IGroupRepository repository) : IGroupService
 {
-    private IGroupRepository repository = groupRepository;
     public async Task<ApiResponse<bool>> AddGroupAsync(CreateGroupDto dto)
     {
-        var group = new Groups()
+        var added = await repository.AddGroupAsync(new Groups
         {
-            GroupName = dto.GroupName,
+            GroupName = dto.GroupName.Trim(),
             CourseId = dto.CourseId,
             MentorId = dto.MentorId,
             StartDate = dto.StartDate,
             EndDate = dto.EndDate
-        };
-        var res = await repository.AddGroupAsync(group);
-        return res==true
-        ? new ApiResponse<bool>(HttpStatusCode.OK, "Added!", res)
-        : new ApiResponse<bool>(HttpStatusCode.InternalServerError, "Not added.", res);
+        });
+        return added
+            ? ApiResponse<bool>.SuccessResponse(true, "Added!")
+            : ApiResponse<bool>.FailureResponse("Course or mentor does not exist or is inactive.", HttpStatusCode.BadRequest);
     }
 
-    public async Task<ApiResponse<bool>> DeleteGroupAsync(int groupId)
-    {
-        var res = await repository.DeleteGroupAsync(groupId);
-        return res==true
-        ? new ApiResponse<bool>(HttpStatusCode.OK, "Deleted!", res)
-        : new ApiResponse<bool>(HttpStatusCode.InternalServerError, "Not deleted.", res);
-    }
+    public async Task<ApiResponse<bool>> DeleteGroupAsync(int groupId) =>
+        await repository.DeleteGroupAsync(groupId)
+            ? ApiResponse<bool>.SuccessResponse(true, "Deleted!")
+            : ApiResponse<bool>.FailureResponse("Group not found.", HttpStatusCode.NotFound);
+
+    public async Task<ApiResponse<bool>> DeactivateGroupAsync(int groupId) =>
+        await repository.DeactivateGroupAsync(groupId)
+            ? ApiResponse<bool>.SuccessResponse(true, "Group deactivated.")
+            : ApiResponse<bool>.FailureResponse("Group not found or already inactive.", HttpStatusCode.NotFound);
 
     public async Task<ApiResponse<GroupDto>> GetGroupAsync(int groupId)
     {
         var group = await repository.GetGroupAsync(groupId);
-        var res = new GroupDto()
-        {
-            GroupId = group.GroupId,
-            GroupName = group.GroupName,
-            CourseId = group.CourseId,
-            MentorId = group.MentorId,
-            StartDate = group.StartDate,
-            EndDate = group.EndDate
-        };
-        return new ApiResponse<GroupDto>(HttpStatusCode.OK, "Group with given id.", res);
+        return group is null
+            ? ApiResponse<GroupDto>.FailureResponse("Group not found.", HttpStatusCode.NotFound)
+            : ApiResponse<GroupDto>.SuccessResponse(ToGroupDto(group), "Group with given id.");
     }
 
-    public async Task<ApiResponse<List<GroupDto>>> GetAllGroupsAsync()
+    public async Task<ApiResponse<PagedResponse<GroupDto>>> GetAllGroupsAsync(GroupFilter filter)
     {
-        var groups = await repository.GetGroupsAsync();
-        var res = groups.Select(x=>new GroupDto()
+        var result = await repository.GetGroupsAsync(filter);
+        return ApiResponse<PagedResponse<GroupDto>>.SuccessResponse(new PagedResponse<GroupDto>
         {
-            GroupId = x.GroupId,
-            GroupName = x.GroupName,
-            CourseId = x.CourseId,
-            MentorId = x.MentorId,
-            StartDate = x.StartDate,
-            EndDate = x.EndDate
-        }).ToList();
-        return new ApiResponse<List<GroupDto>>(HttpStatusCode.OK, "List of groups.", res);
+            Items = result.Items.Select(ToGroupDto).ToList(),
+            PageNumber = result.PageNumber,
+            PageSize = result.PageSize,
+            TotalCount = result.TotalCount,
+            TotalPages = result.TotalPages
+        }, "List of groups.");
     }
 
     public async Task<ApiResponse<List<GroupWithStudentCount>>> GetStudentsPerGroupAsync()
     {
         var groups = await repository.GetStudentsPerGroupAsync();
-        var res = groups.Select(x=>new GroupWithStudentCount()
+        return ApiResponse<List<GroupWithStudentCount>>.SuccessResponse(groups.Select(x => new GroupWithStudentCount
         {
             GroupId = x.groupid,
             GroupName = x.groupname,
             StudentCount = x.studentcount
-        }).ToList();
-        return new ApiResponse<List<GroupWithStudentCount>>(HttpStatusCode.OK, "Students per group.", res);
+        }).ToList(), "Students per group.");
     }
 
     public async Task<ApiResponse<List<GroupDto>>> GetEmptyGroupsAsync()
     {
         var groups = await repository.GetEmptyGroupsAsync();
-        var res = groups.Select(x=>new GroupDto()
-        {
-            GroupId = x.GroupId,
-            GroupName = x.GroupName,
-            CourseId = x.CourseId,
-            MentorId = x.MentorId,
-            StartDate = x.StartDate,
-            EndDate = x.EndDate
-        }).ToList();
-        return new ApiResponse<List<GroupDto>>(HttpStatusCode.OK, "Empty groups.", res);
+        return ApiResponse<List<GroupDto>>.SuccessResponse(groups.Select(ToGroupDto).ToList(), "Empty groups.");
     }
 
-    public async Task<ApiResponse<int>> GetTotalGroupsCountAsync()
-    {
-        var res = await repository.GetTotalGroupsCountAsync();
-        return new ApiResponse<int>(HttpStatusCode.OK, "Total groups.", res);
-    }
+    public async Task<ApiResponse<int>> GetTotalGroupsCountAsync() =>
+        ApiResponse<int>.SuccessResponse(await repository.GetTotalGroupsCountAsync(), "Total groups.");
 
-    public async Task<ApiResponse<List<DateTime>>> GetAllStartDatesAsync()
-    {
-        var res = await repository.GetAllStartDatesAsync();
-        return new ApiResponse<List<DateTime>>(HttpStatusCode.OK, "List of start dates.", res);
-    }
+    public async Task<ApiResponse<List<DateTime>>> GetAllStartDatesAsync() =>
+        ApiResponse<List<DateTime>>.SuccessResponse(await repository.GetAllStartDatesAsync(), "List of start dates.");
 
     public async Task<ApiResponse<bool>> UpdateGroupAsync(int groupId, UpdateGroupDto dto)
     {
-        var group = new Groups()
+        if (await repository.GetGroupAsync(groupId) is null)
+            return ApiResponse<bool>.FailureResponse("Group not found.", HttpStatusCode.NotFound);
+
+        var group = new Groups
         {
             GroupId = groupId,
-            GroupName = dto.GroupName,
+            GroupName = dto.GroupName.Trim(),
             CourseId = dto.CourseId,
             MentorId = dto.MentorId,
             StartDate = dto.StartDate,
             EndDate = dto.EndDate
         };
-        var res = await repository.UpdateGroupAsync(group);
-        return res==true
-        ? new ApiResponse<bool>(HttpStatusCode.OK, "Updated!", res)
-        : new ApiResponse<bool>(HttpStatusCode.InternalServerError, "Not updated.", res);
+        return await repository.UpdateGroupAsync(group)
+            ? ApiResponse<bool>.SuccessResponse(true, "Updated!")
+            : ApiResponse<bool>.FailureResponse("Group not found, or its course/mentor is invalid or inactive.", HttpStatusCode.BadRequest);
     }
+
+    private static GroupDto ToGroupDto(Groups group) => new()
+    {
+        GroupId = group.GroupId,
+        GroupName = group.GroupName,
+        CourseId = group.CourseId,
+        MentorId = group.MentorId,
+        StartDate = group.StartDate,
+        EndDate = group.EndDate,
+        IsActive = group.IsActive
+    };
 }

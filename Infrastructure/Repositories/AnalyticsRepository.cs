@@ -12,6 +12,7 @@ public class AnalyticsRepository(AppDbContext appDbContext) : IAnalyticsReposito
     public async Task<decimal> GetCompletionRateAsync()
     {
         var totalStudents = await _context.StudentGroups
+            .Where(x => x.IsActive && x.Student.IsActive && x.Group.IsActive)
             .Select(x => x.StudentId)
             .Distinct()
             .CountAsync();
@@ -22,7 +23,7 @@ public class AnalyticsRepository(AppDbContext appDbContext) : IAnalyticsReposito
         }
 
         var completedStudents = await _context.StudentGroups
-            .Where(x => x.Status == StudentGroupStatus.Finished)
+            .Where(x => x.IsActive && x.Student.IsActive && x.Group.IsActive && x.Status == StudentGroupStatus.Finished)
             .Select(x => x.StudentId)
             .Distinct()
             .CountAsync();

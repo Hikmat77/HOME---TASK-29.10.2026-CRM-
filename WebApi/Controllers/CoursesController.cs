@@ -1,86 +1,95 @@
 using Application.DTOs;
 using Application.Interfaces;
-using Application.Responses;
+using Domain.Filters;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebAPI.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
-public class CoursesController(
-    ICourseService courseService,
-    ILogger<CoursesController> logger) : ControllerBase
+public class CoursesController(ICourseService service, ILogger<CoursesController> logger)
+    : WebApi.Controllers.ApiControllerBase
 {
-    private ICourseService service = courseService;
-    private ILogger<CoursesController> _logger = logger;
-
+    [Authorize(Roles = "Admin")]
     [HttpPost]
-    public async Task<ApiResponse<bool>> AddCourse(CreateCourseDto dto)
+    public async Task<IActionResult> AddCourse(CreateCourseDto dto)
     {
-        _logger.LogInformation("POST api/Courses {date}", DateTime.Now);
-        return await service.AddCourseAsync(dto);
+        logger.LogInformation("POST api/Courses {date}", DateTime.UtcNow);
+        return Respond(await service.AddCourseAsync(dto));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id:int}")]
-    public async Task<ApiResponse<bool>> UpdateCourse(int id, UpdateCourseDto dto)
+    public async Task<IActionResult> UpdateCourse(int id, UpdateCourseDto dto)
     {
-        _logger.LogInformation("PUT api/Courses/{id} {date}", id, DateTime.Now);
-        return await service.UpdateCourseAsync(id, dto);
+        logger.LogInformation("PUT api/Courses/{id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.UpdateCourseAsync(id, dto));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete]
-    public async Task<ApiResponse<bool>> DeleteCourse(int id)
+    public async Task<IActionResult> DeleteCourse(int id)
     {
-        _logger.LogInformation("DELETE api/Courses?id={id} {date}", id, DateTime.Now);
-        return await service.DeleteCourseAsync(id);
+        logger.LogInformation("DELETE api/Courses?id={id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.DeleteCourseAsync(id));
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("{id:int}/deactivate")]
+    public async Task<IActionResult> DeactivateCourse(int id)
+    {
+        logger.LogInformation("PATCH api/Courses/{id}/deactivate {date}", id, DateTime.UtcNow);
+        return Respond(await service.DeactivateCourseAsync(id));
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ApiResponse<CourseDto>> GetCourse(int id)
+    public async Task<IActionResult> GetCourse(int id)
     {
-        _logger.LogInformation("GET api/Courses/{id} {date}", id, DateTime.Now);
-        return await service.GetCourseAsync(id);
+        logger.LogInformation("GET api/Courses/{id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.GetCourseAsync(id));
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<CourseDto>>> GetCourses()
+    public async Task<IActionResult> GetCourses([FromQuery] CourseFilter filter)
     {
-        _logger.LogInformation("GET api/Courses {date}", DateTime.Now);
-        return await service.GetAllCoursesAsync();
+        logger.LogInformation("GET api/Courses {date}", DateTime.UtcNow);
+        return Respond(await service.GetAllCoursesAsync(filter));
     }
 
     [HttpGet("students-per-course")]
-    public async Task<ApiResponse<List<CourseWithStudentCount>>> GetStudentsPerCourse()
+    public async Task<IActionResult> GetStudentsPerCourse()
     {
-        _logger.LogInformation("GET api/Courses/students-per-course {date}", DateTime.Now);
-        return await service.GetStudentsPerCourseAsync();
+        logger.LogInformation("GET api/Courses/students-per-course {date}", DateTime.UtcNow);
+        return Respond(await service.GetStudentsPerCourseAsync());
     }
 
     [HttpGet("most-popular")]
-    public async Task<ApiResponse<CourseWithStudentCount>> GetMostPopularCourse()
+    public async Task<IActionResult> GetMostPopularCourse()
     {
-        _logger.LogInformation("GET api/Courses/most-popular {date}", DateTime.Now);
-        return await service.GetMostPopularCourseAsync();
+        logger.LogInformation("GET api/Courses/most-popular {date}", DateTime.UtcNow);
+        return Respond(await service.GetMostPopularCourseAsync());
     }
 
     [HttpGet("least-popular")]
-    public async Task<ApiResponse<List<CourseWithStudentCount>>> GetLeastPopularCourses()
+    public async Task<IActionResult> GetLeastPopularCourses()
     {
-        _logger.LogInformation("GET api/Courses/least-popular {date}", DateTime.Now);
-        return await service.GetLeastPopularCoursesAsync();
+        logger.LogInformation("GET api/Courses/least-popular {date}", DateTime.UtcNow);
+        return Respond(await service.GetLeastPopularCoursesAsync());
     }
 
     [HttpGet("top-three")]
-    public async Task<ApiResponse<List<CourseWithStudentCount>>> GetTopThreeCourses()
+    public async Task<IActionResult> GetTopThreeCourses()
     {
-        _logger.LogInformation("GET api/Courses/top-three {date}", DateTime.Now);
-        return await service.GetTopThreeCoursesAsync();
+        logger.LogInformation("GET api/Courses/top-three {date}", DateTime.UtcNow);
+        return Respond(await service.GetTopThreeCoursesAsync());
     }
 
     [HttpGet("total-count")]
-    public async Task<ApiResponse<int>> GetTotalCoursesCount()
+    public async Task<IActionResult> GetTotalCoursesCount()
     {
-        _logger.LogInformation("GET api/Courses/total-count {date}", DateTime.Now);
-        return await service.GetTotalCoursesCountAsync();
+        logger.LogInformation("GET api/Courses/total-count {date}", DateTime.UtcNow);
+        return Respond(await service.GetTotalCoursesCountAsync());
     }
 }

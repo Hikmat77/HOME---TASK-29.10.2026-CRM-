@@ -1,51 +1,60 @@
 using Application.DTOs;
 using Application.Interfaces;
-using Application.Responses;
+using Domain.Filters;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebAPI.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
-public class StudentGroupsController(
-    IStudentGroupService studentGroupService,
-    ILogger<StudentGroupsController> logger) : ControllerBase
+public class StudentGroupsController(IStudentGroupService service, ILogger<StudentGroupsController> logger)
+    : WebApi.Controllers.ApiControllerBase
 {
-    private IStudentGroupService service = studentGroupService;
-    private ILogger<StudentGroupsController> _logger = logger;
-
+    [Authorize(Roles = "Admin")]
     [HttpPost]
-    public async Task<ApiResponse<bool>> AddStudentGroup(CreateStudentGroupDto dto)
+    public async Task<IActionResult> AddStudentGroup(CreateStudentGroupDto dto)
     {
-        _logger.LogInformation("POST api/StudentGroups {date}", DateTime.Now);
-        return await service.AddStudentGroupAsync(dto);
+        logger.LogInformation("POST api/StudentGroups {date}", DateTime.UtcNow);
+        return Respond(await service.AddStudentGroupAsync(dto));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id:int}")]
-    public async Task<ApiResponse<bool>> UpdateStudentGroup(int id, UpdateStudentGroupDto dto)
+    public async Task<IActionResult> UpdateStudentGroup(int id, UpdateStudentGroupDto dto)
     {
-        _logger.LogInformation("PUT api/StudentGroups/{id} {date}", id, DateTime.Now);
-        return await service.UpdateStudentGroupAsync(id, dto);
+        logger.LogInformation("PUT api/StudentGroups/{id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.UpdateStudentGroupAsync(id, dto));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete]
-    public async Task<ApiResponse<bool>> DeleteStudentGroup(int id)
+    public async Task<IActionResult> DeleteStudentGroup(int id)
     {
-        _logger.LogInformation("DELETE api/StudentGroups?id={id} {date}", id, DateTime.Now);
-        return await service.DeleteStudentGroupAsync(id);
+        logger.LogInformation("DELETE api/StudentGroups?id={id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.DeleteStudentGroupAsync(id));
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("{id:int}/deactivate")]
+    public async Task<IActionResult> DeactivateStudentGroup(int id)
+    {
+        logger.LogInformation("PATCH api/StudentGroups/{id}/deactivate {date}", id, DateTime.UtcNow);
+        return Respond(await service.DeactivateStudentGroupAsync(id));
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ApiResponse<StudentGroupDto>> GetStudentGroup(int id)
+    public async Task<IActionResult> GetStudentGroup(int id)
     {
-        _logger.LogInformation("GET api/StudentGroups/{id} {date}", id, DateTime.Now);
-        return await service.GetStudentGroupAsync(id);
+        logger.LogInformation("GET api/StudentGroups/{id} {date}", id, DateTime.UtcNow);
+        return Respond(await service.GetStudentGroupAsync(id));
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<StudentGroupDto>>> GetStudentGroups()
+    public async Task<IActionResult> GetStudentGroups([FromQuery] StudentGroupFilter filter)
     {
-        _logger.LogInformation("GET api/StudentGroups {date}", DateTime.Now);
-        return await service.GetAllStudentGroupsAsync();
+        logger.LogInformation("GET api/StudentGroups {date}", DateTime.UtcNow);
+        return Respond(await service.GetAllStudentGroupsAsync(filter));
     }
 }

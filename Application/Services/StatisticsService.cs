@@ -2,14 +2,13 @@
 using System.Net;
 using Application.Interfaces;
 using Application.Responses;
-using Infrastructure;
-using Infrastructure.Repositories;
+using Domain.Interfaces;
 
 namespace Application.Services;
 
-public class StatisticsService(StatisticsRepository statisticsRepository) : IStatisticsService
+public class StatisticsService(IStatisticsRepository statisticsRepository) : IStatisticsService
 {
-    private StatisticsRepository _repository = statisticsRepository;
+    private readonly IStatisticsRepository _repository = statisticsRepository;
 
     public async Task<ApiResponse<int>> GetTotalStudentsCountAsync()
     {
