@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using System.Text;
 using Application.Interfaces;
 using Application.Services;
 using Domain.Interfaces;
@@ -6,19 +8,21 @@ using Infrastructure.Data;
 using Infrastructure.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using System.Text;
+using Quartz;
+using Swashbuckle.AspNetCore.SwaggerGen;
+using WebApi.Jobs;
 using WebApi.Middlewares;
 using WebApi.Services;
-using Swashbuckle.AspNetCore.SwaggerGen;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
 
 var jwtKey = builder.Configuration["Jwt:Key"];
 var jwtIssuer = builder.Configuration["Jwt:Issuer"];
@@ -51,9 +55,23 @@ builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
 builder.Services.AddScoped<IStatisticsRepository, StatisticsRepository>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<TokenService>();
+builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+
+// Identity ҲАТМАН пеш аз AddAuthentication
+builder.Services.AddIdentity<AppUser, IdentityRole>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders();
 
 builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddAuthentication(options =>
+    {
+        options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    })
     .AddJwtBearer(options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters
@@ -65,6 +83,8 @@ builder.Services
             ValidIssuer = jwtIssuer,
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            NameClaimType = ClaimTypes.Name,
+            RoleClaimType = ClaimTypes.Role,
             ClockSkew = TimeSpan.Zero
         };
     });
@@ -82,7 +102,43 @@ builder.Services.AddSwaggerGen(options =>
     options.OperationFilter<AuthorizeOperationFilter>();
 });
 
+var tajikTime = TimeZoneInfo.FindSystemTimeZoneById("Asia/Dushanbe");
+
+builder.Services.AddQuartz(q =>
+{
+    var jobKey = new JobKey(nameof(ReminderEmailJob));
+
+    q.AddJob<ReminderEmailJob>(opts => opts.WithIdentity(jobKey));
+
+    // Trigger 1: ҳар рӯз соати 16:09
+    q.AddTrigger(opts => opts
+        .ForJob(jobKey)
+        .WithIdentity("reminder-1609-trigger")
+        .UsingJobData("Subject", "Ба дарс дер накунед!")
+        .UsingJobData("Message", "<p>Салом! Дарс соати 16:15 оғоз мешавад. Ба дарс дер накунем.</p>")
+        // second minute hour day-of-month month day-of-week
+        .WithCronSchedule("0 51 12 * * ?", x => x.InTimeZone(tajikTime)));
+
+    // Trigger 2: ҳар рӯз соати 08:00
+    q.AddTrigger(opts => opts
+        .ForJob(jobKey)
+        .WithIdentity("reminder-0800-trigger")
+        .UsingJobData("Subject", "Субҳ бахайр!")
+        .UsingJobData("Message", "<p>Субҳ бахайр! Рӯзатон хуш гузарад.</p>")
+        .WithCronSchedule("0 0 8 * * ?", x => x.InTimeZone(tajikTime)));
+});
+
+builder.Services.AddQuartzHostedService(options =>
+{
+    options.WaitForJobsToComplete = true;
+});
+
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    await IdentitySeeder.SeedAsync(scope.ServiceProvider, app.Configuration);
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -90,45 +146,27 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 app.UseMiddleware<RequestLoggingMiddleware>();
-    app.UseAuthentication();
-    app.UseAuthorization();
-    app.MapControllers();
-
-    var bootstrapUsername = app.Configuration["BootstrapAdmin:Username"];
-    var bootstrapPassword = app.Configuration["BootstrapAdmin:Password"];
-    if (!string.IsNullOrWhiteSpace(bootstrapUsername) || !string.IsNullOrWhiteSpace(bootstrapPassword))
-    {
-        if (string.IsNullOrWhiteSpace(bootstrapUsername) || string.IsNullOrWhiteSpace(bootstrapPassword))
-            throw new InvalidOperationException("Configure both BootstrapAdmin:Username and BootstrapAdmin:Password.");
-
-        await using var scope = app.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var username = bootstrapUsername.Trim();
-        if (!await db.AppUsers.AnyAsync(user => user.Username == username))
-        {
-            var admin = new AppUser { Username = username, Role = "Admin" };
-            admin.PasswordHash = new PasswordHasher<AppUser>().HashPassword(admin, bootstrapPassword);
-            db.AppUsers.Add(admin);
-            await db.SaveChangesAsync();
-        }
-    }
-
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
 app.Run();
 
-    public class AuthorizeOperationFilter : IOperationFilter
+public class AuthorizeOperationFilter : IOperationFilter
+{
+    public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {
-        public void Apply(OpenApiOperation operation, OperationFilterContext context)
-        {
-            var metadata = context.ApiDescription.ActionDescriptor.EndpointMetadata;
-            if (!metadata.OfType<AuthorizeAttribute>().Any() ||
-                metadata.OfType<AllowAnonymousAttribute>().Any())
-                return;
+        var metadata = context.ApiDescription.ActionDescriptor.EndpointMetadata;
+        if (!metadata.OfType<AuthorizeAttribute>().Any() ||
+            metadata.OfType<AllowAnonymousAttribute>().Any())
+            return;
 
-            operation.Security ??= [];
-            operation.Security.Add(new OpenApiSecurityRequirement
-            {
-                [new OpenApiSecuritySchemeReference("Bearer", context.Document)] = []
-            });
-        }
+        operation.Security ??= [];
+        operation.Security.Add(new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference("Bearer", context.Document)] = []
+        });
     }
+}
