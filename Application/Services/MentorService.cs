@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Caching.Memory;
+using System.Text.Json;
 using System.Net;
 using Application.DTOs;
 using Application.Interfaces;
@@ -8,8 +10,9 @@ using Domain.Models;
 
 namespace Application.Services;
 
-public class MentorService(IMentorRepository repository) : IMentorService
+public class MentorService(IMentorRepository repository, IMemoryCache memoryCache) : IMentorService
 {
+    private readonly IMemoryCache _cache = memoryCache;
     public async Task<ApiResponse<bool>> AddMentorAsync(CreateMentorDto dto)
     {
         await repository.AddMentorAsync(new Mentors
@@ -19,18 +22,27 @@ public class MentorService(IMentorRepository repository) : IMentorService
             Phone = dto.Phone.Trim(),
             Specialization = dto.Specialization.Trim()
         });
+        _cache.Remove(CacheKeys.Version);
         return ApiResponse<bool>.SuccessResponse(true, "Added!");
     }
 
-    public async Task<ApiResponse<bool>> DeleteMentorAsync(int mentorId) =>
-        await repository.DeleteMentorAsync(mentorId)
+    public async Task<ApiResponse<bool>> DeleteMentorAsync(int mentorId)
+    {
+        var result = await repository.DeleteMentorAsync(mentorId)
             ? ApiResponse<bool>.SuccessResponse(true, "Deleted!")
             : ApiResponse<bool>.FailureResponse("Mentor not found.", HttpStatusCode.NotFound);
+        _cache.Remove(CacheKeys.Version);
+        return result;
+    }
 
-    public async Task<ApiResponse<bool>> DeactivateMentorAsync(int mentorId) =>
-        await repository.DeactivateMentorAsync(mentorId)
+    public async Task<ApiResponse<bool>> DeactivateMentorAsync(int mentorId)
+    {
+        var result = await repository.DeactivateMentorAsync(mentorId)
             ? ApiResponse<bool>.SuccessResponse(true, "Mentor deactivated.")
             : ApiResponse<bool>.FailureResponse("Mentor not found or already inactive.", HttpStatusCode.NotFound);
+        _cache.Remove(CacheKeys.Version);
+        return result;
+    }
 
     public async Task<ApiResponse<MentorDto>> GetMentorAsync(int mentorId)
     {
@@ -42,15 +54,24 @@ public class MentorService(IMentorRepository repository) : IMentorService
 
     public async Task<ApiResponse<PagedResponse<MentorDto>>> GetAllMentorsAsync(MentorFilter filter)
     {
-        var result = await repository.GetMentorsAsync(filter);
-        return ApiResponse<PagedResponse<MentorDto>>.SuccessResponse(new PagedResponse<MentorDto>
+        var version = _cache.GetOrCreate(CacheKeys.Version, _ => Guid.NewGuid());
+        var cacheKey = $"mentor:getallmentors:{version}:" + JsonSerializer.Serialize(new { filter });
+
+        return (await _cache.GetOrCreateAsync(cacheKey, async entry =>
         {
-            Items = result.Items.Select(ToMentorDto).ToList(),
-            PageNumber = result.PageNumber,
-            PageSize = result.PageSize,
-            TotalCount = result.TotalCount,
-            TotalPages = result.TotalPages
-        }, "List of mentors.");
+            entry.SlidingExpiration = TimeSpan.FromMinutes(2);
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30);
+
+            var result = await repository.GetMentorsAsync(filter);
+            return ApiResponse<PagedResponse<MentorDto>>.SuccessResponse(new PagedResponse<MentorDto>
+            {
+                Items = result.Items.Select(ToMentorDto).ToList(),
+                PageNumber = result.PageNumber,
+                PageSize = result.PageSize,
+                TotalCount = result.TotalCount,
+                TotalPages = result.TotalPages
+            }, "List of mentors.");
+        }))!;
     }
 
     public async Task<ApiResponse<dynamic>> GetMentorWithMostStudentsAsync()
@@ -77,9 +98,11 @@ public class MentorService(IMentorRepository repository) : IMentorService
             Phone = dto.Phone.Trim(),
             Specialization = dto.Specialization.Trim()
         };
-        return await repository.UpdateMentorAsync(mentor)
+        var result = await repository.UpdateMentorAsync(mentor)
             ? ApiResponse<bool>.SuccessResponse(true, "Updated!")
             : ApiResponse<bool>.FailureResponse("Mentor not found.", HttpStatusCode.NotFound);
+        _cache.Remove(CacheKeys.Version);
+        return result;
     }
 
     private static MentorDto ToMentorDto(Mentors mentor) => new()

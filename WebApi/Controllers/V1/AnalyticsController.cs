@@ -1,13 +1,15 @@
+using Asp.Versioning;
 using Application.Interfaces;
 using Application.Responses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace WebAPI.Controllers;
+namespace WebAPI.Controllers.V1;
 
 [ApiController]
+[ApiVersion("1.0")]
 [Authorize]
-[Route("api/[controller]")]
+[Route("api/v{version:apiVersion}/[controller]")]
 public class AnalyticsController(
     IAnalyticsService analyticsService,
     ILogger<AnalyticsController> logger) : ControllerBase

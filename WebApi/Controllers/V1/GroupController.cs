@@ -1,14 +1,17 @@
+using Asp.Versioning;
+using WebApi.Controllers;
 using Application.DTOs;
 using Application.Interfaces;
 using Domain.Filters;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace WebAPI.Controllers;
+namespace WebAPI.Controllers.V1;
 
 [ApiController]
+[ApiVersion("1.0")]
 [Authorize]
-[Route("api/[controller]")]
+[Route("api/v{version:apiVersion}/[controller]")]
 public class GroupsController(IGroupService service, ILogger<GroupsController> logger)
     : WebApi.Controllers.ApiControllerBase
 {

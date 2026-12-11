@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Caching.Memory;
+using System.Text.Json;
 using System.Net;
 using Application.DTOs;
 using Application.Interfaces;
@@ -8,8 +10,9 @@ using Domain.Models;
 
 namespace Application.Services;
 
-public class CourseService(ICourseRepository repository) : ICourseService
+public class CourseService(ICourseRepository repository, IMemoryCache memoryCache) : ICourseService
 {
+    private readonly IMemoryCache _cache = memoryCache;
     public async Task<ApiResponse<bool>> AddCourseAsync(CreateCourseDto dto)
     {
         await repository.AddCourseAsync(new Courses
@@ -18,18 +21,27 @@ public class CourseService(ICourseRepository repository) : ICourseService
             Description = dto.Description.Trim(),
             DurationWeeks = dto.DurationWeeks
         });
+        _cache.Remove(CacheKeys.Version);
         return ApiResponse<bool>.SuccessResponse(true, "Added!");
     }
 
-    public async Task<ApiResponse<bool>> DeleteCourseAsync(int courseId) =>
-        await repository.DeleteCourseAsync(courseId)
+    public async Task<ApiResponse<bool>> DeleteCourseAsync(int courseId)
+    {
+        var result = await repository.DeleteCourseAsync(courseId)
             ? ApiResponse<bool>.SuccessResponse(true, "Deleted!")
             : ApiResponse<bool>.FailureResponse("Course not found.", HttpStatusCode.NotFound);
+        _cache.Remove(CacheKeys.Version);
+        return result;
+    }
 
-    public async Task<ApiResponse<bool>> DeactivateCourseAsync(int courseId) =>
-        await repository.DeactivateCourseAsync(courseId)
+    public async Task<ApiResponse<bool>> DeactivateCourseAsync(int courseId)
+    {
+        var result = await repository.DeactivateCourseAsync(courseId)
             ? ApiResponse<bool>.SuccessResponse(true, "Course deactivated.")
             : ApiResponse<bool>.FailureResponse("Course not found or already inactive.", HttpStatusCode.NotFound);
+        _cache.Remove(CacheKeys.Version);
+        return result;
+    }
 
     public async Task<ApiResponse<CourseDto>> GetCourseAsync(int courseId)
     {
@@ -41,15 +53,24 @@ public class CourseService(ICourseRepository repository) : ICourseService
 
     public async Task<ApiResponse<PagedResponse<CourseDto>>> GetAllCoursesAsync(CourseFilter filter)
     {
-        var result = await repository.GetCoursesAsync(filter);
-        return ApiResponse<PagedResponse<CourseDto>>.SuccessResponse(new PagedResponse<CourseDto>
+        var version = _cache.GetOrCreate(CacheKeys.Version, _ => Guid.NewGuid());
+        var cacheKey = $"course:getallcourses:{version}:" + JsonSerializer.Serialize(new { filter });
+
+        return (await _cache.GetOrCreateAsync(cacheKey, async entry =>
         {
-            Items = result.Items.Select(ToCourseDto).ToList(),
-            PageNumber = result.PageNumber,
-            PageSize = result.PageSize,
-            TotalCount = result.TotalCount,
-            TotalPages = result.TotalPages
-        }, "List of courses.");
+            entry.SlidingExpiration = TimeSpan.FromMinutes(2);
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30);
+
+            var result = await repository.GetCoursesAsync(filter);
+            return ApiResponse<PagedResponse<CourseDto>>.SuccessResponse(new PagedResponse<CourseDto>
+            {
+                Items = result.Items.Select(ToCourseDto).ToList(),
+                PageNumber = result.PageNumber,
+                PageSize = result.PageSize,
+                TotalCount = result.TotalCount,
+                TotalPages = result.TotalPages
+            }, "List of courses.");
+        }))!;
     }
 
     public async Task<ApiResponse<List<CourseWithStudentCount>>> GetStudentsPerCourseAsync()
@@ -90,9 +111,11 @@ public class CourseService(ICourseRepository repository) : ICourseService
             Description = dto.Description.Trim(),
             DurationWeeks = dto.DurationWeeks
         };
-        return await repository.UpdateCourseAsync(course)
+        var result = await repository.UpdateCourseAsync(course)
             ? ApiResponse<bool>.SuccessResponse(true, "Updated!")
             : ApiResponse<bool>.FailureResponse("Course not found.", HttpStatusCode.NotFound);
+        _cache.Remove(CacheKeys.Version);
+        return result;
     }
 
     private static CourseDto ToCourseDto(Courses course) => new()

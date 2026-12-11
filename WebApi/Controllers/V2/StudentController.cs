@@ -1,14 +1,17 @@
+using Asp.Versioning;
+using WebApi.Controllers;
 using Application.DTOs;
 using Application.Interfaces;
 using Domain.Filters;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace WebAPI.Controllers;
+namespace WebAPI.Controllers.V2;
 
 [ApiController]
+[ApiVersion("2.0")]
 [Authorize]
-[Route("api/[controller]")]
+[Route("api/v{version:apiVersion}/[controller]")]
 public class StudentsController(IStudentService service, ILogger<StudentsController> logger)
     : WebApi.Controllers.ApiControllerBase
 {

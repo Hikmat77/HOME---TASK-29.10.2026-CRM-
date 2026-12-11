@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Caching.Memory;
+using System.Text.Json;
 using System.Net;
 using Application.DTOs;
 using Application.Interfaces;
@@ -8,8 +10,9 @@ using Domain.Models;
 
 namespace Application.Services;
 
-public class GroupService(IGroupRepository repository) : IGroupService
+public class GroupService(IGroupRepository repository, IMemoryCache memoryCache) : IGroupService
 {
+    private readonly IMemoryCache _cache = memoryCache;
     public async Task<ApiResponse<bool>> AddGroupAsync(CreateGroupDto dto)
     {
         var added = await repository.AddGroupAsync(new Groups
@@ -20,20 +23,29 @@ public class GroupService(IGroupRepository repository) : IGroupService
             StartDate = dto.StartDate,
             EndDate = dto.EndDate
         });
+        _cache.Remove(CacheKeys.Version);
         return added
             ? ApiResponse<bool>.SuccessResponse(true, "Added!")
             : ApiResponse<bool>.FailureResponse("Course or mentor does not exist or is inactive.", HttpStatusCode.BadRequest);
     }
 
-    public async Task<ApiResponse<bool>> DeleteGroupAsync(int groupId) =>
-        await repository.DeleteGroupAsync(groupId)
+    public async Task<ApiResponse<bool>> DeleteGroupAsync(int groupId)
+    {
+        var result = await repository.DeleteGroupAsync(groupId)
             ? ApiResponse<bool>.SuccessResponse(true, "Deleted!")
             : ApiResponse<bool>.FailureResponse("Group not found.", HttpStatusCode.NotFound);
+        _cache.Remove(CacheKeys.Version);
+        return result;
+    }
 
-    public async Task<ApiResponse<bool>> DeactivateGroupAsync(int groupId) =>
-        await repository.DeactivateGroupAsync(groupId)
+    public async Task<ApiResponse<bool>> DeactivateGroupAsync(int groupId)
+    {
+        var result = await repository.DeactivateGroupAsync(groupId)
             ? ApiResponse<bool>.SuccessResponse(true, "Group deactivated.")
             : ApiResponse<bool>.FailureResponse("Group not found or already inactive.", HttpStatusCode.NotFound);
+        _cache.Remove(CacheKeys.Version);
+        return result;
+    }
 
     public async Task<ApiResponse<GroupDto>> GetGroupAsync(int groupId)
     {
@@ -45,15 +57,24 @@ public class GroupService(IGroupRepository repository) : IGroupService
 
     public async Task<ApiResponse<PagedResponse<GroupDto>>> GetAllGroupsAsync(GroupFilter filter)
     {
-        var result = await repository.GetGroupsAsync(filter);
-        return ApiResponse<PagedResponse<GroupDto>>.SuccessResponse(new PagedResponse<GroupDto>
+        var version = _cache.GetOrCreate(CacheKeys.Version, _ => Guid.NewGuid());
+        var cacheKey = $"group:getallgroups:{version}:" + JsonSerializer.Serialize(new { filter });
+
+        return (await _cache.GetOrCreateAsync(cacheKey, async entry =>
         {
-            Items = result.Items.Select(ToGroupDto).ToList(),
-            PageNumber = result.PageNumber,
-            PageSize = result.PageSize,
-            TotalCount = result.TotalCount,
-            TotalPages = result.TotalPages
-        }, "List of groups.");
+            entry.SlidingExpiration = TimeSpan.FromMinutes(2);
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30);
+
+            var result = await repository.GetGroupsAsync(filter);
+            return ApiResponse<PagedResponse<GroupDto>>.SuccessResponse(new PagedResponse<GroupDto>
+            {
+                Items = result.Items.Select(ToGroupDto).ToList(),
+                PageNumber = result.PageNumber,
+                PageSize = result.PageSize,
+                TotalCount = result.TotalCount,
+                TotalPages = result.TotalPages
+            }, "List of groups.");
+        }))!;
     }
 
     public async Task<ApiResponse<List<GroupWithStudentCount>>> GetStudentsPerGroupAsync()
@@ -93,9 +114,11 @@ public class GroupService(IGroupRepository repository) : IGroupService
             StartDate = dto.StartDate,
             EndDate = dto.EndDate
         };
-        return await repository.UpdateGroupAsync(group)
+        var result = await repository.UpdateGroupAsync(group)
             ? ApiResponse<bool>.SuccessResponse(true, "Updated!")
             : ApiResponse<bool>.FailureResponse("Group not found, or its course/mentor is invalid or inactive.", HttpStatusCode.BadRequest);
+        _cache.Remove(CacheKeys.Version);
+        return result;
     }
 
     private static GroupDto ToGroupDto(Groups group) => new()
